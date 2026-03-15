@@ -149,12 +149,27 @@ aws athena start-query-execution \
         cipherSuite: STRING,
         clientProvidedHostHeader: STRING>
 )
-COMMENT 'CloudTrail table for ${S3_BUCKET} bucket'
+PARTITIONED BY (region STRING, year STRING, month STRING, day STRING)
 ROW FORMAT SERDE 'org.apache.hive.hcatalog.data.JsonSerDe'
 STORED AS INPUTFORMAT 'com.amazon.emr.cloudtrail.CloudTrailInputFormat'
 OUTPUTFORMAT 'org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat'
 LOCATION 's3://${S3_BUCKET}/AWSLogs/$(aws sts get-caller-identity --query Account --output text)/CloudTrail/'
-TBLPROPERTIES ('classification'='cloudtrail');" \
+TBLPROPERTIES (
+  'classification' = 'cloudtrail',
+  'projection.enabled' = 'true',
+  'projection.region.type' = 'enum',
+  'projection.region.values' = 'us-east-1,us-east-2,us-west-1,us-west-2,eu-west-1,eu-central-1,ap-southeast-1',
+  'projection.year.type' = 'integer',
+  'projection.year.range' = '2020,2030',
+  'projection.year.digits' = '4',
+  'projection.month.type' = 'integer',
+  'projection.month.range' = '1,12',
+  'projection.month.digits' = '2',
+  'projection.day.type' = 'integer',
+  'projection.day.range' = '1,31',
+  'projection.day.digits' = '2',
+  'storage.location.template' = 's3://${S3_BUCKET}/AWSLogs/123456789012/CloudTrail/${region}/${year}/${month}/${day}'
+);" \
   --query-execution-context Database=${DB_NAME} \
   --work-group "$(terraform output -raw athena_workgroup_name)" \
   --result-configuration OutputLocation=s3://athena-results-$(aws sts get-caller-identity --query Account --output text)/query-results/
